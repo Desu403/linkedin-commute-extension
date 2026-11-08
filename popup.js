@@ -299,13 +299,15 @@ let lastLogLen   = 0;
 const PROVIDER_META = {
   ors: {
     label: "ORS API Key",
-    tooltipHTML: "<strong>OpenRouteService (Free)</strong><br>Sign up at openrouteservice.org — 2000 directions/day, 3000 geocoding/day. No credit card.",
+    tooltipTitle: "OpenRouteService (Free)",
+    tooltipText: "Sign up at openrouteservice.org — 2000 directions/day, 3000 geocoding/day. No credit card.",
     placeholder: "Paste your ORS API key",
     transit: false,
   },
   google: {
     label: "Google Maps API Key",
-    tooltipHTML: "<strong>Google Maps (Paid)</strong><br>Get a key at console.cloud.google.com. Enable Directions API + Geocoding API. ~$5 per 1000 requests. Supports transit.",
+    tooltipTitle: "Google Maps (Paid)",
+    tooltipText: "Get a key at console.cloud.google.com. Enable Directions API + Geocoding API. ~$5 per 1000 requests. Supports transit.",
     placeholder: "Paste your Google Maps API key",
     transit: true,
   },
@@ -315,7 +317,9 @@ function applyProvider(provider) {
   const meta = PROVIDER_META[provider] || PROVIDER_META.ors;
   providerBtns.forEach(b => b.classList.toggle("active", b.dataset.provider === provider));
   apiKeyLabel.textContent = meta.label;
-  apiKeyTooltip.innerHTML = meta.tooltipHTML;
+  const tooltipTitle = document.createElement("strong");
+  tooltipTitle.textContent = meta.tooltipTitle;
+  apiKeyTooltip.replaceChildren(tooltipTitle, document.createElement("br"), meta.tooltipText);
   orsKeyEl.placeholder    = meta.placeholder;
 
   if (meta.transit) {

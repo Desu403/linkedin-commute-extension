@@ -28,7 +28,7 @@ The extension operates on a **local-first** principle. We do not operate externa
 * This tracker data (job title, company, status, and date) is kept strictly inside your local browser storage.
 
 #### Storage Mechanism
-All the data listed above is stored using the browser's standard `chrome.storage.local` API on your computer. **None of this data is transmitted to us or any unauthorized third party.**
+All the data listed above is stored using the browser's standard extension storage API (`storage.local`) on your computer. **None of this data is transmitted to us or any unauthorized third party.**
 
 ---
 
