@@ -132,6 +132,23 @@ def run_page(browser, path, url, seed, right_click_hide=None):
     rep["domChangesOnRerun"] = pg.evaluate("window.__muts")
     rep["looksLikeJobList"] = pg.evaluate("looksLikeJobList()")
     rep["ourErrors"] = errors
+    # Another job opens in the same element: LinkedIn rewrites the text beside our
+    # badge, or replaces the whole content. The badge must follow the new place.
+    rep["detail"] = pg.evaluate("""async () => {
+      const read = () => {
+        const el = detailLocationEl();
+        return el && { loc: ownText(el), badges: el.querySelectorAll('.commute-badge').length, forLoc: el.dataset.commuteFor };
+      };
+      const el = detailLocationEl();
+      if (!el) return null;
+      const before = read();
+      el.firstChild.nodeValue = 'Delft, South Holland, Netherlands';
+      await processPage();
+      const rewritten = read();
+      el.textContent = 'Gouda, South Holland, Netherlands';
+      await processPage();
+      return { before, rewritten, replaced: read() };
+    }""")
     pg.close()
     return rep
 
@@ -171,6 +188,16 @@ def main():
                 unstyled = [c for c in cards if not c["state"]]
                 check(not unstyled, f"{name}: {len(unstyled)} cards not colored")
             check(not rep["ourErrors"], f"{name}: JS errors {rep['ourErrors'][:2]}")
+            if rep["detail"]:
+                d = rep["detail"]
+                print(f"  open job's location: {d['before']['loc']}")
+                check(d["before"]["badges"] == 1, f"{name}: open job has {d['before']['badges']} commute badges")
+                check("·" not in d["before"]["loc"] and "ago" not in d["before"]["loc"], f"{name}: wrong element for the open job's location: {d['before']['loc']}")
+                for step, place in (("rewritten", "Delft"), ("replaced", "Gouda")):
+                    check(d[step]["badges"] == 1 and d[step]["forLoc"].startswith(place),
+                          f"{name}: badge didn't follow the open job after its text was {step}: {d[step]}")
+            elif "currentJobId=" in url:
+                print("  (no location line found for the open job)")
 
             if SHOW:
                 for c in cards:

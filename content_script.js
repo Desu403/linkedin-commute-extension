@@ -334,6 +334,30 @@ function currentlyOpenJobId() {
   return jobIdFromHref(location.href);
 }
 
+// The open job's header line, in the search results' side panel and on /jobs/view/:
+//   <p><span>Rotterdam, South Holland, Netherlands</span> · <span>2 weeks ago</span> · …</p>
+// Found by its shape, so it survives class renames and works in any page language.
+function detailLocationEl() {
+  if (!currentlyOpenJobId()) return null;
+  for (const p of document.querySelectorAll("main p")) {
+    const first = p.firstChild;
+    if (first?.nodeType !== 1 || first.tagName !== "SPAN" || p.closest(`[componentkey^="${JOB_REF}"]`)) continue;
+    if ([...p.childNodes].some(n => n.nodeType === 3 && n.textContent.trim() === "·")) return first;
+  }
+  return null;
+}
+
+// LinkedIn reuses this element when another job opens: it either rewrites the text
+// next to our badge or wipes the badge with it. Start over in both cases.
+function resetDetailBadgeIfStale(el) {
+  const loc = sanitizeLocation(ownText(el));
+  const wiped = el.dataset.commuteBadge === "1" && !el.querySelector(".commute-badge");
+  if (el.dataset.commuteFor === loc && !wiped) return;
+  el.querySelector(".commute-badge")?.remove();
+  delete el.dataset.commuteBadge;
+  el.dataset.commuteFor = loc;
+}
+
 // ── Commute badges ──────────────────────────────────────────────────
 
 async function addCommuteBadges(cards) {
@@ -353,6 +377,12 @@ async function addCommuteBadges(cards) {
   const detail = document.querySelector(DETAIL_PANE_SEL);
   want(detail?.querySelector(".job-details-jobs-unified-top-card__primary-description-container span, .jobs-unified-top-card__bullet, .jobs-unified-top-card__subtitle-primary-grouping span"));
 
+  const detailLoc = detailLocationEl();
+  if (detailLoc) {
+    resetDetailBadgeIfStale(detailLoc);
+    want(detailLoc);
+  }
+
   if (locations.size === 0) return;
   log(`Found ${locations.size} unique locations to process.`);
   const results = await requestCommuteTimes([...locations.keys()]);
@@ -362,6 +392,11 @@ async function addCommuteBadges(cards) {
   }
   for (const [loc, els] of locations) {
     for (const el of els) {
+      // The text changed while waiting for the answer: this time is for another place
+      if (sanitizeLocation(ownText(el)) !== loc) {
+        delete el.dataset.commuteBadge;
+        continue;
+      }
       if (results[loc] && !el.querySelector(".commute-badge")) {
         injectBadge(el, results[loc]);
         el.dataset.commuteBadge = "1";
