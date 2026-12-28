@@ -14,15 +14,15 @@ It also tracks your job hunting activity so you don't lose track of where you've
 
 ## Main features
 
-Works right after installing if you live in Rotterdam: public transport and car times from central Rotterdam to about 570 Dutch towns are built in, shown side by side on every job (🚆 41m 🚗 56m). Anywhere else, use Auto-Calculate or upload your own times.
+Works right after installing if you live in Rotterdam: public transport and car times from central Rotterdam to about 570 Dutch towns are built in, shown side by side on every job (🚆 41m 🚗 56m). Anywhere else, use Auto-Calculate or upload your own times. Places you have no time of your own for still show the built-in time from Rotterdam, per transport mode; untick a mode under "Show commute by" to hide it.
 
 ### 1. Auto-Calculate (Maps API)
 Instead of preparing a file yourself, you can let the extension calculate travel times automatically:
 - Supports OpenRouteService (free tier: 2000 directions/day, 3000 geocoding requests/day, no credit card needed)
-- Supports Google Maps API (requires billing, supports transit/trains)
+- Supports Google Maps API (requires billing, supports transit/trains). It uses Google's [legacy](https://developers.google.com/maps/legacy) Directions API, which new Google Cloud projects normally can't enable, so you need a project that already has it
 - Comes bundled with coordinates for over 19,000 cities across 246 countries and territories (islands included), so it only needs 1 API request per city instead of geocoding everything from scratch
 - Only fetches cities within a distance of home (100 km by default), so big countries don't use up the daily API quota on places you'd never commute to
-- Waits and retries when the API rate limit is hit, and stops cleanly with a message when the daily limit is reached
+- With OpenRouteService, waits and retries when the per-minute rate limit is hit
 - Transport options: car, cycling, walking, or transit (which can be activated only via Google Maps)
 - Times are kept per transport mode, so you can have several side by side: fetch car times and each job shows both, e.g. 🚆 42m 🚗 25m. Pick which ones to show under "Show commute by" in the Jobs tab. "Fade commutes over X min by …" lets you choose which mode the limit applies to (train by default, car, bike, walking, or the fastest)
 - Shows a live log of calculations as they happen
@@ -53,14 +53,14 @@ Works on job search results and on the Jobs home page (including "More jobs for 
 If LinkedIn changes its layout and the extension can't find job cards on a page that clearly lists jobs, the toolbar icon shows a red **!**. See `tests/README.md` for how to check and fix it.
 
 ### 4. Privacy
-Everything is stored locally on your machine using the browser's local storage. There are no external tracking servers, analytics, or accounts.
+Everything is stored locally on your machine using the browser's local storage. There are no tracking servers, analytics, or accounts. Network requests go to the routing provider you choose when you fetch times, and to Google Fonts when you open the popup. Details are in the [privacy policy](PRIVACY_POLICY.md).
 
 ## Installation
 
 - **Chrome, Edge, Brave and other Chromium browsers:** [Chrome Web Store](https://chromewebstore.google.com/detail/linkedin-commute-time/aacgfgggpgmfjneebkpppcmekobbhmfk)
 - **Firefox (142 or newer):** [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/linkedin-commute-time/)
 
-Then open LinkedIn Jobs.
+Then open LinkedIn Jobs. If badges don't show up after clicking there from another part of LinkedIn, reload the page.
 
 ### Manual install (Chromium browsers)
 
@@ -94,7 +94,7 @@ Open the extension popup from your toolbar and choose how you want to set it up:
 
 ## Supported countries for auto-calculation
 
-Every country and territory, including islands and overseas regions (Faroe Islands, Åland, Greenland, Iceland, Malta, Cyprus, Réunion, Guadeloupe, Puerto Rico, Isle of Man, Jersey…). Large countries include their 300 biggest cities.
+Every country and territory, including islands and overseas regions (Faroe Islands, Åland, Greenland, Iceland, Malta, Cyprus, Réunion, Guadeloupe, Puerto Rico, Isle of Man, Jersey…). Each country lists its larger towns and cities, up to a few hundred of them.
 
 ## License
 

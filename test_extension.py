@@ -128,7 +128,7 @@ def test_profile_migration():
 test("Storage migration: old ORS profile names → generic names", test_profile_migration)
 
 def test_csv_export():
-    """Simulate CSV export from customDb with transport mode"""
+    """Simulate CSV export with transport mode"""
     fake_db = {"amsterdam": "35m", "rotterdam": "0m", "den-haag": "25m", "munchen": "8h 20m"}
     home = "3011 Rotterdam"
     origin = home.split(",")[0].strip()
@@ -160,27 +160,18 @@ def test_csv_import_mode():
     assert detected == "car"
 test("CSV import detects transport Mode column", test_csv_import_mode)
 
-def test_dynamic_transport_icons():
-    """Test dynamic icons mapping and badge regex stripping"""
-    PROFILE_ICONS = {
-        "car": "🚗",
-        "cycling": "🚴",
-        "walking": "🚶",
-        "transit": "🚆",
-    }
-    assert PROFILE_ICONS["car"] == "🚗"
-    assert PROFILE_ICONS["cycling"] == "🚴"
-    assert PROFILE_ICONS["walking"] == "🚶"
-    assert PROFILE_ICONS["transit"] == "🚆"
+def source(name):
+    with open(f"{BASE}/{name}", encoding="utf-8") as f:
+        return f.read()
 
-    # Regex stripping badge from card title
-    r = re.compile(r"[🚆🚗🚴🚶🚌]\s*\d+[hm]\s*\d*[m]?")
-    for profile, icon in PROFILE_ICONS.items():
-        badge_text = f"{icon} 35m"
-        line = f"Software Engineer {badge_text}"
-        cleaned = r.sub("", line).strip()
-        assert cleaned == "Software Engineer", f"Failed to strip {badge_text}"
-test("Transport icons mapping and badge stripping regex", test_dynamic_transport_icons)
+def test_mode_info():
+    """Every mode background.js can return has an icon and label in content_script.js"""
+    modes = re.findall(r'"(\w+)"', re.search(r"const MODES = \[(.*?)\]", source("background.js")).group(1))
+    info = re.search(r"const MODE_INFO = \{(.*?)\n\};", source("content_script.js"), re.S).group(1)
+    assert modes, "No MODES found"
+    missing = [m for m in modes + ["home"] if not re.search(rf"^\s*{m}:", info, re.M)]
+    assert not missing, f"Modes without icon/label: {missing}"
+test("Every transport mode has a badge icon and label", test_mode_info)
 
 def test_db_lookup():
     """Simulate handleGetCommuteTimes lookup logic"""
@@ -201,73 +192,38 @@ def test_db_lookup():
     assert lookup("Rotterdam") == "0m"
 test("DB lookup handles aliases and normalisation", test_db_lookup)
 
-def test_track_jobs_batch():
-    """Simulate handleTrackJobsBatch atomic updates and deduplication"""
-    tracker = {}
-    today = "2026-09-24"
-    batch = [
-        {"jobKey": "dev|||google", "title": "Dev", "company": "Google", "status": "Applied"},
-        {"jobKey": "qa|||apple", "title": "QA", "company": "Apple", "status": "Viewed"},
-        {"jobKey": "pm|||meta", "title": "PM", "company": "Meta", "status": "Saved"},
-    ]
-    for item in batch:
-        k = item["jobKey"]
-        existing = tracker.get(k, {})
-        existing["title"] = item["title"]
-        existing["company"] = item["company"]
-        if item["status"] == "Applied" and "appliedDate" not in existing:
-            existing["appliedDate"] = today
-        elif item["status"] == "Viewed" and "viewedDate" not in existing:
-            existing["viewedDate"] = today
-        elif item["status"] == "Saved" and "savedDate" not in existing:
-            existing["savedDate"] = today
-        tracker[k] = existing
-
-    assert len(tracker) == 3
-    assert tracker["dev|||google"]["appliedDate"] == today
-    assert tracker["qa|||apple"]["viewedDate"] == today
-    assert tracker["pm|||meta"]["savedDate"] == today
-test("TRACK_JOBS_BATCH atomically tracks multiple cards without race conditions", test_track_jobs_batch)
+def test_company_key_in_sync():
+    """popup.js and content_script.js must normalise company names the same way"""
+    def body(name):
+        return re.search(r"function companyKey\(name\) \{.*?\n\}", source(name), re.S).group(0)
+    assert body("popup.js") == body("content_script.js"), "companyKey() differs"
+test("companyKey() is identical in popup.js and content_script.js", test_company_key_in_sync)
 
 def test_multilingual_status():
-    """Test localized job status detection across EN, NL, DE, FR, ES"""
-    STATUS_KEYWORDS = {
-        "Applied": ["applied", "gesolliciteerd", "beworben", "candidature envoyée", "postulé", "solicitud enviada", "solicitado"],
-        "Viewed": ["viewed", "bekeken", "angesehen", "consulté", "visto"],
-        "Saved": ["saved", "opgeslagen", "gespeichert", "enregistré", "guardado"],
-    }
+    """STATUS_WORDS in content_script.js; only a whole label counts, as in statusOf()"""
+    block = re.search(r"const STATUS_WORDS = \{(.*?)\n\};", source("content_script.js"), re.S).group(1)
+    words = {k: re.findall(r'"([^"]+)"', v) for k, v in re.findall(r"(\w+):\s*\[(.*?)\]", block)}
     def detect_status(text):
-        low = text.lower()
-        for kw in STATUS_KEYWORDS["Applied"]:
-            if kw in low: return "Applied"
-        for kw in STATUS_KEYWORDS["Viewed"]:
-            if kw in low: return "Viewed"
-        for kw in STATUS_KEYWORDS["Saved"]:
-            if kw in low: return "Saved"
-        return None
+        low = text.strip().lower()
+        return next((status for status, w in words.items() if low in w), None)
 
-    assert detect_status("Applied 2 weeks ago") == "Applied"
-    assert detect_status("Gesolliciteerd op 12 sep") == "Applied" # Dutch
-    assert detect_status("Vor 3 Tagen beworben") == "Applied"     # German
+    assert detect_status("Gesolliciteerd") == "Applied"           # Dutch
+    assert detect_status("Beworben") == "Applied"                 # German
     assert detect_status("Candidature envoyée") == "Applied"      # French
     assert detect_status("Solicitud enviada") == "Applied"        # Spanish
-    assert detect_status("Bekeken") == "Viewed"                  # Dutch
-    assert detect_status("Angesehen") == "Viewed"                # German
-    assert detect_status("Opgeslagen") == "Saved"                # Dutch
-    assert detect_status("Gespeichert") == "Saved"               # German
-    assert detect_status("Regular job title") is None
+    assert detect_status("Bekeken") == "Viewed"                   # Dutch
+    assert detect_status("Angesehen") == "Viewed"                 # German
+    assert detect_status("Opgeslagen") == "Saved"                 # Dutch
+    assert detect_status("Gespeichert") == "Saved"                # German
+    assert detect_status("Applied Scientist") is None
 test("Multilingual job status detection (EN, NL, DE, FR, ES)", test_multilingual_status)
 
-def test_multilingual_skip_regex():
-    """Test localized skip regex for badge/metadata stripping"""
-    SKIP_RE = re.compile(r"^(Promoted|Easy Apply|Applied|Saved|Viewed|Hide|Dismiss|More options|Gepromoot|Eenvoudig solliciteren|Gesolliciteerd|Bekeken|Opgeslagen|Beworben|Angesehen|Gespeichert|Anzeige|Gesponsert|Einfach bewerben|Sponsorisé|Postulé|Candidature simplifiée|Candidature envoyée|Consulté|Enregistré|Promocionado|Solicitud sencilla|Solicitado|Visto|Guardado)$", re.I)
-    assert SKIP_RE.match("Promoted")
-    assert SKIP_RE.match("Eenvoudig solliciteren")
-    assert SKIP_RE.match("Einfach bewerben")
-    assert SKIP_RE.match("Candidature simplifiée")
-    assert SKIP_RE.match("Solicitud sencilla")
-    assert not SKIP_RE.match("Senior Software Engineer")
-test("Multilingual SKIP_RE correctly filters card metadata", test_multilingual_skip_regex)
+def test_built_in_times():
+    """The two built-in files cover the same places and the content page may load them"""
+    assert set(json.loads(source("db.json"))) == set(json.loads(source("db_car.json"))), "db.json and db_car.json differ in places"
+    resources = json.loads(source("manifest.json"))["web_accessible_resources"][0]["resources"]
+    assert {"db.json", "db_car.json"} <= set(resources)
+test("Built-in transit and car times cover the same places", test_built_in_times)
 
 # ── 3. Popup HTML structure ────────────────────────────────────────────────────
 print("\n🖥️  Popup HTML")
