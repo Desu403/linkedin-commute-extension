@@ -4,7 +4,7 @@
 
 # LinkedIn Commute Time
 
-A Chrome extension that shows commute times directly on job cards as you browse LinkedIn, and keeps track of jobs you view or apply to.
+A Chrome and Firefox extension that shows commute times directly on job cards as you browse LinkedIn, and keeps track of jobs you view or apply to.
 
 ## What it does
 
@@ -53,11 +53,16 @@ Works on job search results and on the Jobs home page (including "More jobs for 
 If LinkedIn changes its layout and the extension can't find job cards on a page that clearly lists jobs, the toolbar icon shows a red **!**. See `tests/README.md` for how to check and fix it.
 
 ### 4. Privacy
-Everything is stored locally on your machine using Chrome's local storage. There are no external tracking servers, analytics, or accounts.
+Everything is stored locally on your machine using the browser's local storage. There are no external tracking servers, analytics, or accounts.
 
 ## Installation
 
-The extension is loaded in Developer Mode:
+- **Chrome, Edge, Brave and other Chromium browsers:** [Chrome Web Store](https://chromewebstore.google.com/detail/linkedin-commute-time/aacgfgggpgmfjneebkpppcmekobbhmfk)
+- **Firefox (142 or newer):** [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/linkedin-commute-time/)
+
+Then open LinkedIn Jobs.
+
+### Manual install (Chromium browsers)
 
 1. Download `linkedin_commute_extension.zip` from the Releases section and unzip it.
 2. Open Chrome and go to `chrome://extensions/`.
@@ -93,4 +98,4 @@ Every country and territory, including islands and overseas regions (Faroe Islan
 
 ## License
 
-MIT
+[MIT](LICENSE)
